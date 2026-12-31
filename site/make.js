@@ -32,8 +32,7 @@ function light(name) {
 function pickRounds(n) {
   rounds = n;
   [...$("rounds").children].forEach((b, i) => b.setAttribute("aria-pressed", i === n));
-  const each = 12 * (n + 1);
-  $("cost").textContent = `Uses about ${each} of the player’s roughly 100 free Groq calls a day, and takes about ${5 * (n + 1)} minutes.`;
+  $("cost").textContent = `Makes about ${12 * (n + 1)} calls to the player’s model, the busiest one. Your limits are on Groq’s settings page.`;
 }
 
 function handle(e) {
@@ -42,7 +41,8 @@ function handle(e) {
     $("stage").textContent = e.practice ? `Practising on ${e.day}. ${e.left} to go` : `Making the puzzle for ${e.day}`;
     say("News", `Reading stories from ${e.day}`);
   }
-  if (e.type === "wait") say("Pause", `Groq’s free limit needs a ${e.seconds}-second rest`);
+  if (e.type === "wait") say("Pause", `Groq asked us to wait ${e.seconds} seconds`);
+  if (e.type === "notice") say("Retry", e.text);
   if (e.type === "grid") light("");
   if (e.type === "message") {
     light(e.agent);

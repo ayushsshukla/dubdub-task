@@ -9,7 +9,7 @@ from ..llm import LLM, Reply
 
 MODEL = "openai/gpt-oss-120b"
 SYSTEM = """You pick answers for a news crossword played by ordinary readers in India.
-From the stories given, choose about 12 single words that would be satisfying answers.
+From the stories given, choose about 9 single words that would be satisfying answers.
 
 - Copy each word exactly as it appears in that story's title or text.
 - 3 to 9 letters, A-Z only. No spaces, hyphens, digits or abbreviations.

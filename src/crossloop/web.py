@@ -113,7 +113,10 @@ def make(options: dict, emit: Emit) -> None:
             emit({"type": "wait", "seconds": round(seconds)})
         time.sleep(seconds)
 
-    register_all(bus, Groq(options["groq_key"], CACHE / "llm", http, rest))
+    def notice(text: str) -> None:
+        emit({"type": "notice", "text": text})
+
+    register_all(bus, Groq(options["groq_key"], CACHE / "llm", http, rest, notice))
     if options.get("articles"):
         news = NewsFile(options["articles"])
     else:

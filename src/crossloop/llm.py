@@ -1,4 +1,7 @@
-"""Groq client built for the free plan: paced, cached and typed.
+"""Groq client built for the free plan: patient, cached and typed.
+
+It sends straight away and waits only when Groq says to, for as long as Groq says. Limits
+differ between accounts and change often, so none are written down here.
 
 Every reply is cached on disk by its exact request, so a run that dies on the daily
 limit picks up where it stopped without paying for the same calls twice.
@@ -10,7 +13,7 @@ import hashlib
 import json
 import re
 import time
-from collections import deque
+from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol, TypeVar
 
@@ -38,33 +41,30 @@ class LLM(Protocol):
     def ask(self, model: str, system: str, user: str, reply: type[T], max_tokens: int) -> T: ...
 
 
-class Pacer:
-    """Keeps one model under its per-minute request and token limits."""
-
-    def __init__(self, rpm: int = 10, tpm: int = 8000, clock=time.monotonic, sleep=time.sleep):
-        self.rpm, self.tpm, self._clock, self._sleep = rpm, tpm, clock, sleep
-        self._sent: deque[list[float]] = deque()  # [time, tokens]
-
-    def wait(self, tokens: int) -> list[float]:
-        """Block until `tokens` more would fit, then reserve them."""
-        while True:
-            now = self._clock()
-            while self._sent and now - self._sent[0][0] >= 60:
-                self._sent.popleft()
-            used = sum(t for _, t in self._sent)
-            if not self._sent or (len(self._sent) < self.rpm and used + tokens <= self.tpm):
-                self._sent.append([now, tokens])
-                return self._sent[-1]
-            self._sleep(60 - (now - self._sent[0][0]) + 0.05)
+def wait_asked(r: httpx.Response) -> float:
+    """Seconds Groq wants us to wait, from the header or from "try again in 1m2.5s"."""
+    if header := r.headers.get("retry-after"):
+        return float(header)
+    # Browsers can hide the header from a web page, but not the message.
+    if not (found := re.search(r"try again in ((?:[\d.]+(?:ms|h|m|s))+)", r.text)):
+        return 10.0
+    unit = {"h": 3600, "m": 60, "s": 1, "ms": 0.001}
+    parts = re.findall(r"([\d.]+)(ms|h|m|s)", found[1])
+    return sum(float(n) * unit[u] for n, u in parts)
 
 
 class Groq:
-    def __init__(self, key: str, cache: Path, http: httpx.Client | None = None, sleep=time.sleep):
+    def __init__(
+        self,
+        key: str,
+        cache: Path,
+        http: httpx.Client | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+        notice: Callable[[str], None] = print,
+    ):
         self._http = http or httpx.Client(timeout=90)
         self._headers = {"Authorization": f"Bearer {key}"}
-        self._cache = cache
-        self._sleep = sleep
-        self._pacers: dict[str, Pacer] = {}
+        self._cache, self._sleep, self._notice = cache, sleep, notice
 
     def ask(self, model: str, system: str, user: str, reply: type[T], max_tokens: int) -> T:
         body = {
@@ -93,10 +93,13 @@ class Groq:
         if path.exists():
             return reply.model_validate_json(path.read_text())
         for attempt in range(3):
-            content = self._post({**body, "seed": 7 + attempt})
+            # More room each time, in case the last reply was cut off before it finished.
+            room = max_tokens + attempt * 1000
+            content = self._post({**body, "seed": 7 + attempt, "max_completion_tokens": room})
             try:
                 parsed = reply.model_validate_json(content)
             except ValidationError:
+                self._notice(f"{model} sent an unusable reply, asking again")
                 continue
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(parsed.model_dump_json())
@@ -105,37 +108,28 @@ class Groq:
 
     def _post(self, body: dict) -> str:
         model = body["model"]
-        pacer = self._pacers.setdefault(model, Pacer(sleep=self._sleep))
-        prompt = sum(len(m["content"]) for m in body["messages"]) // 4
-        for attempt in range(5):
-            slot = pacer.wait(prompt + body["max_completion_tokens"])
+        for attempt in range(10):
             try:
                 r = self._http.post(URL, headers=self._headers, json=body)
             except httpx.TransportError:
-                self._sleep(2**attempt)
+                self._sleep(min(2**attempt, 30))
                 continue
             if r.status_code == 429:
-                wait = float(r.headers.get("retry-after", 20))
+                wait = wait_asked(r)
                 if wait > LONGEST_WAIT:
                     raise LLMError(
                         f"{model}: daily limit reached, retry in {wait / 60:.0f} min. "
                         "Run the same command again then; finished calls are cached."
                     )
-                self._sleep(wait + 1)
+                self._sleep(wait + 0.5)
                 continue
             if r.status_code >= 500:
-                self._sleep(2**attempt)
+                self._sleep(min(2**attempt, 30))
                 continue
             if r.status_code == 400 and "json_validate_failed" in r.text:
                 return ""  # the model broke the schema; ask() tries again
             if r.is_error:
                 raise LLMError(f"{model}: HTTP {r.status_code}: {r.text[:300]}")
-            data = r.json()
-            slot[1] = data.get("usage", {}).get("total_tokens", slot[1])
-            return re.sub(
-                r"<think>.*?</think>",
-                "",
-                data["choices"][0]["message"]["content"] or "",
-                flags=re.S,
-            )
-        raise LLMError(f"{model}: still failing after 5 tries")
+            content = r.json()["choices"][0]["message"]["content"] or ""
+            return re.sub(r"<think>.*?</think>", "", content, flags=re.S)
+        raise LLMError(f"{model}: still failing after 10 tries")

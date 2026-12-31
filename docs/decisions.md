@@ -17,6 +17,11 @@ model when this was built. One guess per request would need up to 24 player call
 makes up to three guesses a turn. The work is also split across three models, since each has its
 own quota.
 
+**The client was more cautious than Groq.** The first version kept its own count of tokens per
+minute and reserved the longest possible reply before each call. The first real run on the website
+hit two pauses in a row of almost a minute each, mostly caused by that guess rather than by Groq. Now it sends straight away
+and waits only when Groq says to, for the time Groq gives.
+
 ## What was chosen, and what was rejected
 
 | Chosen | Rejected | Why |

@@ -5,7 +5,7 @@ import pytest
 
 from crossloop.agents.coach import Advice
 from crossloop.agents.player import Turn
-from crossloop.llm import Groq, LLMError, Pacer
+from crossloop.llm import Groq, LLMError, wait_asked
 from crossloop.news import WorldNews, shorten
 
 GOOD = '{"summary": "ok", "lessons": []}'
@@ -43,7 +43,7 @@ def test_waits_as_told_on_429_then_succeeds(tmp_path):
         tmp_path, [httpx.Response(429, headers={"retry-after": "7"}), ok(GOOD)], sleeps
     )
     assert client.ask("m", "s", "u", Advice, 100).summary == "ok"
-    assert sleeps == [8.0]
+    assert sleeps == [7.5]
 
 
 def test_stops_clearly_when_the_daily_limit_is_gone(tmp_path):
@@ -56,6 +56,7 @@ def test_retries_a_reply_that_breaks_the_schema(tmp_path):
     client, sent = groq(tmp_path, [ok('{"nope": 1}'), ok(GOOD)])
     assert client.ask("m", "s", "u", Advice, 100).summary == "ok"
     assert [s["seed"] for s in sent] == [7, 8]
+    assert [s["max_completion_tokens"] for s in sent] == [100, 1100]
 
 
 def test_strict_schemas_close_every_object():
@@ -65,20 +66,27 @@ def test_strict_schemas_close_every_object():
         assert set(obj["required"]) == set(obj["properties"])
 
 
-def test_pacer_holds_back_requests_over_the_token_limit():
-    now = [0.0]
-    slept = []
+def test_never_waits_unless_groq_asks(tmp_path):
+    sleeps = []
+    client, sent = groq(tmp_path, [ok(GOOD)], sleeps)
+    for n in range(20):
+        client.ask("m", "s", f"question {n}", Advice, 4000)
+    assert len(sent) == 20 and not sleeps
 
-    def sleep(s):
-        slept.append(s)
-        now[0] += s
 
-    pacer = Pacer(rpm=10, tpm=100, clock=lambda: now[0], sleep=sleep)
-    pacer.wait(60)
-    pacer.wait(30)
-    assert not slept
-    pacer.wait(60)
-    assert now[0] >= 60
+@pytest.mark.parametrize(
+    "text, seconds",
+    [
+        ("Please try again in 7.66s. Need more?", 7.66),
+        ("Please try again in 1m2.5s.", 62.5),
+        ("Please try again in 450ms.", 0.45),
+        ("Please try again in 2h3m0s.", 7380),
+        ("Slow down", 10),
+    ],
+)
+def test_reads_the_wait_from_the_message_when_the_header_is_hidden(text, seconds):
+    reply = httpx.Response(429, json={"error": {"message": text}})
+    assert wait_asked(reply) == pytest.approx(seconds)
 
 
 def story(n, date="2026-12-30 08:00:00", words=120):
