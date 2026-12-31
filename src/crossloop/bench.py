@@ -7,7 +7,6 @@ that the learning algorithm works. It says nothing about real people or the LLM 
 from __future__ import annotations
 
 import random
-from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
@@ -85,6 +84,8 @@ def run(seeds: int = 100, rounds: int = 5, tests: int = 3, layouts: int = 15) ->
     frozen: never learns. learned: after `rounds` rounds. oracle: knows the hidden
     weights, so it marks the ceiling that luck in the readers allows.
     """
+    from concurrent.futures import ProcessPoolExecutor  # not available in the browser
+
     with ProcessPoolExecutor() as pool:
         results = list(pool.map(_one_seed, [(s, rounds, tests, layouts) for s in range(seeds)]))
     rate = {k: np.array([hits[k] for hits, _ in results]) for k in results[0][0]}

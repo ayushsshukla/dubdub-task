@@ -49,7 +49,10 @@ class Mind:
 
     @classmethod
     def load(cls, path: Path) -> Mind:
-        d = json.loads(path.read_text())
+        return cls.from_dict(json.loads(path.read_text()))
+
+    @classmethod
+    def from_dict(cls, d: dict) -> Mind:
         return cls(
             DifficultyModel.from_dict(d["difficulty"]), tuple(d["lessons"]), tuple(d["seen"])
         )
@@ -71,8 +74,8 @@ def facts(answer: str, article: Article) -> str:
 
 
 class Creator:
-    def __init__(self, bus: Bus, mind: Mind, seed: int = 0) -> None:
-        self._bus, self.mind, self._seed = bus, mind, seed
+    def __init__(self, bus: Bus, mind: Mind, seed: int = 0, layouts: int = 200) -> None:
+        self._bus, self.mind, self._seed, self._layouts = bus, mind, seed, layouts
 
     def create(self, puzzle_id: str, news: list[Article], explore: bool) -> Puzzle:
         """Make a puzzle. While training, `explore` acts on a sampled belief instead of the mean."""
@@ -89,7 +92,7 @@ class Creator:
             for w, clues in self._clued(puzzle_id, words).items()
         ]
         rng = random.Random(f"{self._seed}-{date}")
-        return plan(puzzle_id, date, candidates, act_on, believe, rng)
+        return plan(puzzle_id, date, candidates, act_on, believe, rng, self._layouts)
 
     def learn(self, puzzle: Puzzle, plays: list[Play]) -> str:
         """Update from the plays alone. Returns the coach's summary."""

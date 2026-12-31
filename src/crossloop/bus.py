@@ -27,9 +27,12 @@ class Skill:
 
 
 class Bus:
-    def __init__(self, transcript: Path | None = None) -> None:
+    def __init__(
+        self, transcript: Path | None = None, listen: Callable[[dict], None] | None = None
+    ) -> None:
         self._skills: dict[str, Skill] = {}
         self._transcript = transcript
+        self._listen = listen
         self._count = 0
         self.log: list[dict] = []
         if transcript:
@@ -86,6 +89,8 @@ class Bus:
         }
         message = json.loads(json.dumps(message))  # a frozen copy, and proof it is plain JSON
         self.log.append(message)
+        if self._listen:
+            self._listen(message)
         if self._transcript:
             with self._transcript.open("a") as f:
                 f.write(json.dumps(message) + "\n")
