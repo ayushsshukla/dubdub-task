@@ -1,4 +1,3 @@
-import { stopEngine } from "./engine.js";
 import { startLearn } from "./learn.js";
 import { startMake } from "./make.js";
 import { addPuzzle, startPlay } from "./play.js";
@@ -14,10 +13,9 @@ function show() {
   scrollTo(0, 0);
 }
 addEventListener("hashchange", show);
-addEventListener("pagehide", stopEngine);
 show();
 startPlay();
 startLearn();
 const shelf = await (await fetch("data.json")).json();
 for (const { title, note, puzzle } of shelf.puzzles) addPuzzle(title, note, puzzle);
-startMake(shelf.mind);
+startMake(shelf.mind, shelf.recordings);

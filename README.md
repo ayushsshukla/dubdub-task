@@ -88,5 +88,8 @@ official A2A SDK.
 To see the site locally: `python3 site/build.py && python3 -m http.server -d dist`. Puzzles from
 `crossloop final` appear on it once they are committed and pushed.
 
+A run made on the site is recorded and can be replayed without the waiting. To ship a recording with
+the site, save it as a file and put it in `recordings/`.
+
 [docs/decisions.md](docs/decisions.md) covers what was tried, what failed and what is still weak.
 News by [World News API](https://worldnewsapi.com).

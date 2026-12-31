@@ -2,6 +2,7 @@ import { el } from "./board.js";
 import { runEngine, stopEngine } from "./engine.js";
 import { addPuzzle } from "./play.js";
 import { READERS } from "./readers.js";
+import { isTape, playTape, saveTape, savedTapes, tapeLength, tapeName } from "./tapes.js";
 
 const $ = (id) => document.getElementById(id);
 const AGENTS = {
@@ -12,6 +13,8 @@ const AGENTS = {
   coach: ["Coach", 15, 40, '<path d="M4 18l5-6 4 3 7-9M15 6h5v5"/>'],
 };
 let rounds = 0, saved;
+let state = "idle"; // or "making", or "replaying"
+let shelf = [], turn = 0; // `turn` tells an old replay that a newer one has begun
 
 const day = (offset) => {
   const d = new Date(Date.now() + offset * 864e5);
@@ -64,7 +67,74 @@ function offer(puzzle) {
     el("a", { className: "pill", href: file, download: `${puzzle.puzzle_id}.json`, textContent: "Save the file", style: "text-decoration:none" }));
 }
 
-export function startMake(mind) {
+// Keeps the phone awake, because a sleeping page stops the run.
+async function stayAwake() {
+  try {
+    return await navigator.wakeLock.request("screen");
+  } catch {
+    return null;
+  }
+}
+
+function settle(next) {
+  state = next;
+  $("make-go").textContent = next === "making" ? "Stop" : "Make a puzzle";
+  $("make-go").disabled = next === "replaying";
+  $("tape-play").textContent = next === "replaying" ? "Stop replay" : "Replay";
+  $("tape-play").disabled = next === "making";
+  if (next === "idle") light("");
+}
+
+function clearStudio() {
+  $("talk").replaceChildren();
+  $("made").replaceChildren();
+  $("tape-note").hidden = true;
+  if (innerWidth < 860) $("studio").scrollIntoView({ behavior: "smooth" });
+}
+
+function listTapes(tapes) {
+  shelf = tapes;
+  $("tape").replaceChildren(...tapes.map((t, i) => el("option", { value: i, textContent: tapeName(t) })));
+  for (const id of ["tape", "tape-play", "tape-save"]) $(id).hidden = !tapes.length;
+  if (tapes.length) $("tape-help").textContent = "Same messages, same order, with the waiting cut out.";
+}
+
+function startTapes(shipped) {
+  listTapes([...savedTapes(), ...shipped.filter(isTape)]);
+  $("tape-play").onclick = async () => {
+    if (state === "replaying") return settle("idle");
+    const tape = shelf[$("tape").value];
+    const mine = ++turn;
+    settle("replaying");
+    clearStudio();
+    $("tape-note").textContent = `Recorded run. ${tapeName(tape)}, took ${tapeLength(tape)}. Waits are cut out.`;
+    $("tape-note").hidden = false;
+    const finished = await playTape(tape, handle, () => state !== "replaying" || mine !== turn);
+    if (mine !== turn) return;
+    if (finished) settle("idle");
+    $("stage").textContent = finished ? "The puzzle from this run" : "Replay stopped";
+  };
+  $("tape-save").onclick = () => {
+    const tape = shelf[$("tape").value];
+    const href = URL.createObjectURL(new Blob([JSON.stringify(tape)], { type: "application/json" }));
+    el("a", { href, download: `recording-${tape.made.slice(0, 10)}.json` }).click();
+  };
+  $("tape-load").querySelector("input").onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const tape = JSON.parse(await file.text());
+      if (!isTape(tape)) throw new Error();
+      saveTape(tape);
+      listTapes([tape, ...shelf]);
+    } catch {
+      say("Replay", "That file is not a recorded run.", true);
+    }
+  };
+}
+
+export function startMake(mind, shipped = []) {
   saved = mind;
   if (mind) $("make-form").start.prepend(el("option", { value: "trained", textContent: "The trained puzzle maker", selected: true }));
   const spots = Object.values(AGENTS).map(([, x, y]) => `${x * 1.5} ${y}`);
@@ -82,10 +152,10 @@ export function startMake(mind) {
   form.day.max = day(0);
   form.day.min = day(-29);
   form.day.value = day(-1);
-  let running = false;
+  startTapes(shipped);
   form.onsubmit = async (event) => {
     event.preventDefault();
-    if (running) return stopEngine();
+    if (state === "making") return stopEngine("make");
     const values = Object.fromEntries(new FormData(form));
     const articles = [];
     try {
@@ -97,24 +167,34 @@ export function startMake(mind) {
       form.news_key.focus();
       return say("News", "Add a World News key, or load a news file.", true);
     }
-    running = true;
-    $("make-go").textContent = "Stop";
-    $("talk").replaceChildren();
-    $("made").replaceChildren();
-    if (innerWidth < 860) $("studio").scrollIntoView({ behavior: "smooth" });
+    settle("making");
+    clearStudio();
+    const awake = await stayAwake();
+    const events = [], start = Date.now();
     try {
       const { stopped } = await runEngine("make", {
         groq_key: values.groq_key.trim(), news_key: values.news_key.trim(), day: values.day,
         rounds, layouts: values.layouts, seed: values.seed || 0, articles,
         mind: values.start === "trained" ? saved : null,
-      }, handle);
+      }, (e) => {
+        events.push(e);
+        handle(e);
+      });
       $("stage").textContent = stopped ? "Stopped" : "Your puzzle is ready";
+      if (!stopped) {
+        const tape = {
+          kind: "crossloop-recording", made: new Date(start).toISOString(),
+          seconds: Math.round((Date.now() - start) / 1000), events,
+        };
+        const kept = saveTape(tape);
+        listTapes([tape, ...shelf]);
+        say("Replay", kept ? "This run is saved on this device" : "This browser could not keep the run. Save it as a file");
+      }
     } catch (error) {
       $("stage").textContent = "It stopped early";
       say("Problem", error.message, true);
     }
-    light("");
-    running = false;
-    $("make-go").textContent = "Make a puzzle";
+    awake?.release();
+    settle("idle");
   };
 }

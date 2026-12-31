@@ -11,6 +11,14 @@ const shelf = [];
 let puzzle, words, cells, letters, shown, current, at, finished, replaying = 0;
 
 export function addPuzzle(title, note, data, open = false) {
+  const same = shelf.findIndex((x) => x.title === title && JSON.stringify(x.data) === JSON.stringify(data));
+  if (same >= 0) {
+    if (open) {
+      $("puzzles").value = same;
+      load(same);
+    }
+    return;
+  }
   shelf.push({ title, note, data });
   $("puzzles").append(el("option", { value: shelf.length - 1, textContent: title }));
   if (open || shelf.length === 1) {

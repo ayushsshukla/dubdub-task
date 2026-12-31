@@ -27,6 +27,9 @@ def shelf() -> dict:
     mind = ROOT / "runs/creator.json"
     return {
         "puzzles": [*final, sample, *rounds],
+        "recordings": [
+            json.loads(p.read_text()) for p in sorted((ROOT / "recordings").glob("*.json"))
+        ],
         "mind": json.loads(mind.read_text()) if mind.exists() else None,
     }
 

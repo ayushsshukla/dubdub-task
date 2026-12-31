@@ -152,7 +152,13 @@ legend { font-weight: 600; font-size: 15px; padding: 0; margin-bottom: 6px; }
 #talk li b { font-weight: 600; margin-right: 6px; }
 #talk .bad { background: var(--rose); }
 #made { margin-top: 12px; }
-#made .pill { background: #fff; }
+#studio .pill { background: #fff; }
+#tape-note { background: var(--ink); color: #fff; border-radius: 14px; padding: 8px 14px; font-size: 14px; margin: 8px 0 0; }
+#tapes { border-top: 2px solid #ffffff80; margin-top: 18px; padding-top: 16px; }
+#tapes h2 { font-size: 19px; }
+#tape { flex: 1 1 100%; min-height: 46px; border: 0; border-radius: 16px; padding: 8px 14px; background: #fff; font-weight: 600; min-width: 0; }
+#tape-load { display: grid; place-items: center; cursor: pointer; }
+#tape-load:focus-within { outline: 3px solid var(--indigo); outline-offset: 2px; }
 footer { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 14px; padding-block: 28px calc(28px + env(safe-area-inset-bottom)); }
 footer a { display: inline-block; padding: 6px 0; }
 

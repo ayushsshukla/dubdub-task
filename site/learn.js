@@ -67,7 +67,7 @@ export function startLearn() {
   drawGrid($("mini"), empty);
   let running = false;
   $("learn-go").onclick = async () => {
-    if (running) return stopEngine();
+    if (running) return stopEngine("simulate");
     const form = $("learn-options");
     if (!form.reportValidity()) return;
     const options = Object.fromEntries(new FormData(form));

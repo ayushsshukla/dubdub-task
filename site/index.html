@@ -123,9 +123,20 @@
     </section>
     <section class="card tile butter" id="studio">
       <h2 id="stage">The agents are ready</h2>
+      <p id="tape-note" hidden></p>
       <div id="agents"></div>
       <ol id="talk" aria-live="polite"></ol>
       <div id="made" class="row"></div>
+      <div id="tapes">
+        <h2>Replay a run</h2>
+        <p id="tape-help" class="small">When a puzzle is finished, its run is kept here so you can show it again without waiting.</p>
+        <div class="row">
+          <select id="tape" aria-label="Recorded run" hidden></select>
+          <button class="main" id="tape-play" type="button" hidden>Replay</button>
+          <button class="pill" id="tape-save" type="button" hidden>Save as a file</button>
+          <label class="pill" id="tape-load">Open a file<input class="hidden" type="file" accept="application/json,.json"></label>
+        </div>
+      </div>
     </section>
   </div>
 </main>
