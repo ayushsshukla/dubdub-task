@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>crossloop: news crosswords that learn</title>
+<meta name="description" content="Play a news crossword, watch three readers play it, and see its maker learn.">
+<meta name="theme-color" content="#b9cde3">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<header>
+  <a class="brand" href="#play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h5.5v5.5H3zM9.5 9.5H15V15H9.5zM16 16h5v5h-5zM9.5 3H15v5.5H9.5z"/></svg>crossloop</a>
+  <nav aria-label="Main">
+    <a href="#play">Play</a><a href="#learn">Learn</a><a href="#make">Make</a>
+  </nav>
+</header>
+
+<main id="play" class="view">
+  <section class="intro">
+    <h1>The day’s news, in eight words.</h1>
+    <p>Three pretend readers play each crossword too. Solve it, then see how they did.</p>
+  </section>
+  <div class="columns">
+    <section class="card game" aria-label="Crossword">
+      <div class="row spread">
+        <label class="pick"><span class="hidden">Choose a puzzle</span><select id="puzzles"></select></label>
+        <button class="pill" id="watch">Watch them play</button>
+      </div>
+      <p id="note" class="small"></p>
+      <div id="board"></div>
+      <div id="cluebar">
+        <button class="round" id="prev" aria-label="Previous clue"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <p id="clue" aria-live="polite"></p>
+        <button class="round" id="next" aria-label="Next clue"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div id="keys" aria-label="Letters"></div>
+      <div class="row" id="help">
+        <button class="pill" id="check">Check</button>
+        <button class="pill" id="reveal">Show this word</button>
+        <button class="pill" id="clear">Start again</button>
+      </div>
+      <div id="replay" hidden>
+        <div class="tabs" id="who" role="group" aria-label="Reader"></div>
+        <ol id="moves"></ol>
+        <div class="row">
+          <button class="main" id="run">Pause</button>
+          <button class="pill" id="speed">Faster</button>
+          <button class="pill" id="back">Back to playing</button>
+        </div>
+      </div>
+      <div id="done" hidden></div>
+    </section>
+    <section class="card" id="clues" aria-label="All clues"></section>
+  </div>
+</main>
+
+<main id="learn" class="view" hidden>
+  <section class="intro">
+    <h1>Watch it learn.</h1>
+    <p>Each round it makes a puzzle, sees how three readers do, and adjusts. It wants all three to solve 5 or 6 words.</p>
+  </section>
+  <div class="columns">
+    <section class="card">
+      <div id="chart" role="img" aria-label="Words solved by each reader, round by round"></div>
+      <div id="legend" class="row"></div>
+      <p id="score" aria-live="polite">These readers are made up, so this needs no key. Their habits are hidden from the puzzle maker.</p>
+      <button class="main" id="learn-go">Start learning</button>
+      <details>
+        <summary>Options</summary>
+        <form id="learn-options" class="fields">
+          <label>Rounds<input name="rounds" type="number" min="1" max="20" value="8" inputmode="numeric"></label>
+          <label>Readers<select name="readers"><option value="surprise">Average</option><option value="keen">Keen</option><option value="casual">Casual</option></select></label>
+          <label>Grids tried per puzzle<select name="layouts"><option value="8">8 (quick)</option><option value="20">20</option><option value="60">60 (slow)</option></select></label>
+          <label>Shuffle number<input name="seed" type="number" min="0" max="99999" value="3" inputmode="numeric"></label>
+        </form>
+      </details>
+    </section>
+    <div class="stack">
+      <section class="card">
+        <h2>What it believes</h2>
+        <p class="small">Right makes a word easier, left makes it harder. The pale part is doubt.</p>
+        <div id="beliefs"></div>
+      </section>
+      <section class="card tile sky">
+        <h2 id="mini-title">Its latest grid</h2>
+        <div id="mini"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<main id="make" class="view" hidden>
+  <section class="intro">
+    <h1>Make one from real news.</h1>
+    <p>Five small agents find words, write clues, check them, play the puzzle and learn from it.</p>
+  </section>
+  <div class="columns">
+    <section class="card">
+      <form id="make-form">
+        <label>Groq key<input name="groq_key" type="password" autocomplete="off" spellcheck="false" required placeholder="Starts with gsk_"></label>
+        <p class="small">Free from <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a>.</p>
+        <label>World News key<input name="news_key" type="password" autocomplete="off" spellcheck="false"></label>
+        <p class="small">Free from <a href="https://worldnewsapi.com" target="_blank" rel="noopener">worldnewsapi.com</a>. Not needed if you load a news file.</p>
+        <p class="small">Keys go only to those two services. This page forgets them when you close it.</p>
+        <label>News day<input name="day" type="date" required></label>
+        <fieldset><legend>Practice rounds first</legend><div class="choices" id="rounds"></div></fieldset>
+        <p class="small" id="cost"></p>
+        <details>
+          <summary>More options</summary>
+          <div class="fields">
+            <label>Start with<select name="start"><option value="new">A new puzzle maker</option></select></label>
+            <label>Grids tried per puzzle<select name="layouts"><option value="25">25 (quick)</option><option value="60" selected>60</option><option value="200">200 (slow)</option></select></label>
+            <label>Shuffle number<input name="seed" type="number" min="0" max="99999" value="0" inputmode="numeric"></label>
+            <label>News file<input name="file" type="file" accept="application/json,.json" multiple></label>
+          </div>
+        </details>
+        <button class="main" id="make-go">Make a puzzle</button>
+      </form>
+    </section>
+    <section class="card tile butter" id="studio">
+      <h2 id="stage">The agents are ready</h2>
+      <div id="agents"></div>
+      <ol id="talk" aria-live="polite"></ol>
+      <div id="made" class="row"></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <a href="https://github.com/ayushsshukla/dubdub-task">Code</a>
+  <a href="https://github.com/ayushsshukla/dubdub-task/blob/main/docs/decisions.md">How it was built</a>
+  <span>News by <a href="https://worldnewsapi.com">World News API</a></span>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
