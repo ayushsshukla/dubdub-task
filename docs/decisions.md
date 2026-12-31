@@ -28,6 +28,11 @@ for the best grid found after 1,500 tries. The scout's words are also kept when 
 story or adds a possessive, two likely reasons for the short list. The page shows the search as it
 happens.
 
+**The first real puzzle passed the checker and was still not good.** All eight answers were names,
+some of them first names. Two came from a murder story. Two clues named each other's answers. The
+readers solved 4, 3 and 7. Now at least half the words should be ordinary ones, tragic stories are used only
+if nothing else is left, and the planner refuses any grid where a clue names another answer.
+
 ## What was chosen, and what was rejected
 
 | Chosen | Rejected | Why |

@@ -6,7 +6,7 @@ import pytest
 from crossloop.agents.coach import Advice
 from crossloop.agents.player import Turn
 from crossloop.llm import Groq, LLMError, wait_asked
-from crossloop.news import WorldNews, shorten
+from crossloop.news import WorldNews, pick, shorten
 
 GOOD = '{"summary": "ok", "lessons": []}'
 
@@ -124,3 +124,11 @@ def test_news_drops_wrong_dates_duplicates_and_stubs_then_caches(tmp_path):
 def test_shorten_keeps_whole_sentences():
     text = "One two three. Four five. Six seven eight nine."
     assert shorten(text, 5) == "One two three. Four five."
+
+
+def test_news_decodes_titles_and_leaves_tragedies_for_last():
+    raw = [story(1), story(2), story(3), story(4), story(5), story(6)]
+    raw[0]["title"] = "Mau murder shakes town"
+    raw[1]["title"] = "Bassey&#8217;s early goal"
+    titles = [a.title for a in pick(raw, "sports", "2026-12-30", set())]
+    assert titles[0] == "Bassey’s early goal" and "Mau murder shakes town" not in titles

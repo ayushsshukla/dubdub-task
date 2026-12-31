@@ -14,6 +14,7 @@ Report a clue only if it has a real fault:
 
 - it says something the facts do not support
 - it fits several answers equally well
+- the answer does not match the clue, such as a first name clued as if it were a surname
 - it gives the answer away by using it or a word with the same root
 - it jokes about someone's suffering
 

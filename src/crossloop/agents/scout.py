@@ -13,10 +13,14 @@ From the stories given, choose about 9 single words that would be satisfying ans
 
 - Copy each word exactly as it appears in that story's title or text.
 - 3 to 9 letters, A-Z only. No spaces, hyphens, digits or abbreviations.
-- Choose words central to the story: people's surnames, places, teams, films, key nouns.
+- At least half must be ordinary words a reader would enjoy guessing, such as WICKET, BUDGET,
+  SEQUEL or TRAILER.
+- Use a name only if most Indian newspaper readers would know it. For a person, use the name
+  they are famous by, never the first name of someone known by their surname.
+- Every word must matter to its story.
 - Take about half from titles and half that appear only in the text.
 - Spread them across all the stories. Skip dull words such as "said", "today" or "year".
-- Skip words tied to deaths, assault or other tragedies. This is a game."""
+- Skip stories about deaths, violence, divorce or other private pain. This is a game."""
 
 
 class Pick(Reply):

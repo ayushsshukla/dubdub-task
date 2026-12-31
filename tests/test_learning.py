@@ -1,11 +1,13 @@
 import itertools
+import random
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
-from crossloop.bench import run
+from crossloop.bench import news_day, run
 from crossloop.difficulty import FEATURES, DifficultyModel, sigmoid
-from crossloop.planner import solved_distribution
+from crossloop.planner import plan, solved_distribution
 
 
 def brute_force(p, patience):
@@ -53,3 +55,12 @@ def test_two_small_updates_agree_with_one_big_one():
 def test_bench_reports_all_three_creators():
     result = run(seeds=2, rounds=1, tests=1, layouts=2)
     assert {"frozen_hit_rate", "learned_hit_rate", "oracle_hit_rate"} <= result.keys()
+
+
+def test_no_clue_names_another_answer_in_the_grid():
+    day = news_day(random.Random(5))
+    everything = " ".join(c.answer for c in day)
+    spoiled = [replace(c, clues={"direct": f"Not {everything}", "tricky": "Fine"}) for c in day]
+    blank = DifficultyModel.blank().mean
+    puzzle = plan("p", "", spoiled, blank, blank, random.Random(1), 3)
+    assert {w.style for w in puzzle.words} == {"tricky"}

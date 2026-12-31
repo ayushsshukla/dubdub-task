@@ -20,6 +20,7 @@ from .domain import (
     Placement,
     Puzzle,
     PuzzleWord,
+    tokens,
 )
 from .grid import crossing_share, number, random_layout
 
@@ -97,6 +98,18 @@ def _varied(layout: list[Placement], by_answer: dict[str, Candidate]) -> bool:
     return max(per_article.values()) <= MAX_PER_ARTICLE
 
 
+def _spoiled(layout: list[Placement], by_answer: dict[str, Candidate]) -> np.ndarray:
+    """Style mixes in which some clue names another answer in the same grid."""
+    answers = {p.answer for p in layout}
+    names = np.array(
+        [
+            [bool(tokens(by_answer[p.answer].clues[s]) & (answers - {p.answer})) for s in STYLES]
+            for p in layout
+        ]
+    )
+    return names[np.arange(len(layout)), STYLE_MIXES].any(axis=1)
+
+
 def plan(
     puzzle_id: str,
     date: str,
@@ -123,8 +136,11 @@ def plan(
         if layout is None or not _varied(layout, by_answer):
             continue
         words = [(by_answer[p.answer], crossing_share(p, layout)) for p in layout]
+        spoiled = _spoiled(layout, by_answer)
+        if spoiled.all():
+            continue
         better = False
-        scores = _score(_chances(act_on, words))
+        scores = np.where(spoiled, -1.0, _score(_chances(act_on, words)))
         i = int(scores.argmax())
         if best is None or scores[i] > best[0]:
             best = (float(scores[i]), layout, STYLE_MIXES[i])

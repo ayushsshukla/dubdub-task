@@ -1,10 +1,11 @@
 """One day of Indian news from World News API (free plan: 50 points a day, last month).
 
-Each day costs about 3.5 points and is kept in the local cache, never in the repo.
+Each day costs about 4 points and is kept in the local cache, never in the repo.
 """
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import time
@@ -24,6 +25,13 @@ PER_TOPIC = 5
 MAX_WORDS = 170  # keeps each player turn inside Groq's 8,000 tokens a minute
 
 
+GRIM = re.compile(
+    r"\b(murder|kill|dead|death|die[sd]?\b|dying|suicide|rape|molest|assault|stab|shot|shoot|gunned"
+    r"|terror|blast|bomb|massacre|lynch|riot|crash|funeral|obituary|mourn|abuse|kidnap|victim)",
+    re.I,
+)
+
+
 class NewsError(RuntimeError):
     pass
 
@@ -39,10 +47,11 @@ def shorten(text: str, limit: int = MAX_WORDS) -> str:
 
 
 def pick(raw: list[dict], topic: Topic, date: str, taken: set[str]) -> list[Article]:
-    """The first distinct, properly dated, long enough stories."""
+    """The first distinct, properly dated, long enough stories. Tragedies come last."""
     chosen: list[Article] = []
-    for item in raw:
-        title, text = (item.get("title") or "").strip(), item.get("text") or ""
+    for item in sorted(raw, key=lambda i: bool(GRIM.search(i.get("title") or ""))):
+        title = html.unescape(item.get("title") or "").strip()
+        text = html.unescape(item.get("text") or "")
         url = item.get("url") or ""
         key = " ".join(sorted(set(re.findall(r"[a-z]{4,}", title.lower()))))
         if not key or key in taken or not url.startswith("http") or len(text.split()) < 80:
@@ -90,7 +99,7 @@ class WorldNews:
                 "latest-publish-date": f"{date} 23:59:59",
                 "sort": "publish-time",
                 "sort-direction": "DESC",
-                "number": 20,
+                "number": 30,
             },
         )
         if r.is_error:
