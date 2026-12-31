@@ -6,6 +6,9 @@ One agent turns a day of Indian news into a 9×9 crossword. Another plays it as 
 readers: a sports fan, an entertainment fan and a current affairs fan. After each round the
 creator updates itself from the plays alone, aiming for every reader to solve 5 or 6 of 8 words.
 
+**[Play it in your browser](https://ayushsshukla.github.io/dubdub-task/)**: solve a puzzle, watch the
+three readers play it, see the learning happen round by round, or make a new one with your own keys.
+
 ## Run it
 
 Needs [uv](https://docs.astral.sh/uv/) and two free keys, from
@@ -80,6 +83,10 @@ official A2A SDK.
 | `creator.py`, `table.py` | The two sides: making puzzles and playing them |
 | `llm.py`, `news.py` | Groq and World News API |
 | `bench.py` | Simulated readers |
+| `web.py`, `site/` | The website. It runs this same Python code in the browser |
+
+To see the site locally: `python3 site/build.py && python3 -m http.server -d dist`. Puzzles from
+`crossloop final` appear on it once they are committed and pushed.
 
 [docs/decisions.md](docs/decisions.md) covers what was tried, what failed and what is still weak.
 News by [World News API](https://worldnewsapi.com).
