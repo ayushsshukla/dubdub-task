@@ -142,10 +142,26 @@ legend { font-weight: 600; font-size: 15px; padding: 0; margin-bottom: 6px; }
 #mini .cell.on { background: #fff; cursor: default; }
 
 /* Make */
-#agents { position: relative; aspect-ratio: 1.5; margin: 10px 0; }
+#status { min-height: 1.5em; margin: 0 0 10px; font-variant-numeric: tabular-nums; }
+#steps { list-style: none; display: flex; gap: 6px; margin: 0 0 6px; padding: 0; }
+#steps li { flex: 1; font-size: 13px; font-weight: 600; padding-top: 11px; position: relative; opacity: 0.65; }
+#steps li::before { content: ""; position: absolute; inset: 0 0 auto; height: 5px; border-radius: 9px; background: #ffffff8c; }
+#steps .past, #steps .current { opacity: 1; }
+#steps .past::before { background: var(--ink); }
+.live #steps .current::before { background: linear-gradient(90deg, var(--ink) 40%, #ffffff8c 40% 60%, var(--ink) 60%) 100% 0 / 250% 100%; animation: flow 1.4s linear infinite; }
+@keyframes flow { to { background-position: -66% 0; } }
+#agents { position: relative; aspect-ratio: 1; max-width: 400px; margin: 22px auto 34px; }
+#centre { position: absolute; left: 50%; top: 53%; width: 43%; transform: translate(-50%, -50%); }
+#centre .board { gap: 2px; margin: 0; }
+#centre .cell { font-size: clamp(8px, 2.3vw, 11px); background: #ffffff4d; }
+#centre .cell.on { background: #fff; cursor: default; }
+#centre .cell.right { background: #2f7d57; }
 #agents svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.agent { position: absolute; transform: translate(-50%, -50%); width: 84px; min-height: 64px; border-radius: 18px; background: #fff; display: grid; place-items: center; align-content: center; gap: 2px; font-weight: 600; font-size: 14px; transition: background 0.2s, color 0.2s, scale 0.2s; }
-.agent.busy { background: var(--ink); color: #fff; scale: 1.08; }
+.agent { position: absolute; transform: translate(-50%, -50%); width: 84px; min-height: 64px; border-radius: 18px; background: #fff; display: grid; place-items: center; align-content: center; gap: 2px; font-weight: 600; font-size: 14px; transition: background 0.2s, color 0.2s; }
+.agent.busy { background: var(--ink); color: #fff; }
+.agent.busy::before { content: ""; position: absolute; inset: -7px; border-radius: 25px; padding: 4px; background: conic-gradient(from var(--spin), #ffffff40 0 55%, #fff 95%, #ffffff40); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: spin 1.1s linear infinite; }
+@property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes spin { to { --spin: 360deg; } }
 .agent svg { position: static !important; width: 24px !important; height: 24px !important; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #talk { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 260px; overflow: auto; }
 #talk li { background: #ffffffb8; border-radius: 14px; padding: 8px 12px; font-size: 14px; overflow-wrap: anywhere; }

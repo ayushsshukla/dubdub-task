@@ -66,6 +66,12 @@ def gives_away(answer: str, clue: str) -> bool:
     )
 
 
+def single_word(text: str) -> str:
+    """The word itself, without a possessive or stray marks. Empty for a phrase."""
+    parts = [t for t in re.findall(r"[A-Z]+", text.upper()) if len(t) > 1]
+    return parts[0] if len(parts) == 1 else ""
+
+
 def facts(answer: str, article: Article) -> str:
     """The headline plus up to two sentences that mention the answer."""
     sentences = re.split(r"(?<=[.!?])\s+", article.text)
@@ -77,7 +83,7 @@ class Creator:
     def __init__(self, bus: Bus, mind: Mind, seed: int = 0, layouts: int = 200) -> None:
         self._bus, self.mind, self._seed, self._layouts = bus, mind, seed, layouts
 
-    def create(self, puzzle_id: str, news: list[Article], explore: bool) -> Puzzle:
+    def create(self, puzzle_id: str, news: list[Article], explore: bool, progress=None) -> Puzzle:
         """Make a puzzle. While training, `explore` acts on a sampled belief instead of the mean."""
         date = news[0].date
         believe = self.mind.model.mean
@@ -92,7 +98,7 @@ class Creator:
             for w, clues in self._clued(puzzle_id, words).items()
         ]
         rng = random.Random(f"{self._seed}-{date}")
-        return plan(puzzle_id, date, candidates, act_on, believe, rng, self._layouts)
+        return plan(puzzle_id, date, candidates, act_on, believe, rng, self._layouts, progress)
 
     def learn(self, puzzle: Puzzle, plays: list[Play]) -> str:
         """Update from the plays alone. Returns the coach's summary."""
@@ -139,11 +145,14 @@ class Creator:
                 ]
             }
             for pick in self._bus.send(NAME, "find_words", context, payload)["picks"]:
-                word, story = pick["word"].strip().upper(), stories.get(pick["story"])
+                word = single_word(pick["word"])
+                named = stories.get(pick["story"])
+                # The scout sometimes mislabels the story, so look in the others too.
+                order = [named, *stories.values()] if named else stories.values()
+                story = next((a for a in order if word in tokens(f"{a.title} {a.text}")), None)
                 if (
                     story
                     and re.fullmatch(r"[A-Z]{3,9}", word)
-                    and word in tokens(f"{story.title} {story.text}")
                     and not any(w.startswith(word[:5]) for w in found)
                 ):
                     found[word] = story

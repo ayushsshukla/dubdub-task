@@ -33,7 +33,7 @@ export function tapeLength(tape) {
 }
 
 // Same events, same order. Only the gaps between them are changed.
-const GAPS = { message: 650, stage: 900, grid: 300, puzzle: 1100 };
+const GAPS = { message: 650, stage: 900, search: 350, grid: 700, puzzle: 1100 };
 export async function playTape(tape, onEvent, stopped) {
   for (const event of tape.events) {
     if (!GAPS[event.type]) continue;

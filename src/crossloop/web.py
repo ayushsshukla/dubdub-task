@@ -133,8 +133,14 @@ def make(options: dict, emit: Emit) -> None:
             articles = news.day(day)
         except httpx.TransportError as e:
             raise NewsError(f"{e}. Try loading a news file instead") from e
-        puzzle = creator.create(name, articles, explore=learn)
-        emit({"type": "grid", "grid": rows([w.placement for w in puzzle.words])})
+        puzzle = creator.create(
+            name,
+            articles,
+            explore=learn,
+            progress=lambda n, layout: emit({"type": "search", "grid": rows(layout), "tried": n}),
+        )
+        cells = {w.id: [r * 9 + c for r, c in w.placement.cells()] for w in puzzle.words}
+        emit({"type": "grid", "grid": rows([w.placement for w in puzzle.words]), "cells": cells})
         plays = play_all(bus, puzzle, articles)
         if learn:
             creator.learn(puzzle, plays)
@@ -157,26 +163,37 @@ def _beliefs(model: DifficultyModel) -> list[dict]:
     ]
 
 
+def _words(count: int) -> str:
+    return f"{count} word" if count == 1 else f"{count} words"
+
+
 def _describe(message: dict) -> dict:
     """A bus message as one short line for the page."""
     meta, data = message["metadata"], message["parts"][0]["data"]
     asking = message["role"] == "ROLE_USER"
     skill, text = meta["skill"], ""
     if skill == "find_words":
-        text = f"{len(data['stories'])} stories" if asking else f"{len(data['picks'])} words"
+        text = f"{len(data['stories'])} stories" if asking else _words(len(data["picks"]))
     elif skill == "write_clues":
         redo = asking and any("problems" in a for a in data["answers"])
         text = (
-            f"{len(data['answers'])} words to {'fix' if redo else 'clue'}"
+            f"{_words(len(data['answers']))} to {'fix' if redo else 'clue'}"
             if asking
-            else f"Clues for {len(data['clues'])} words"
+            else f"Clues for {_words(len(data['clues']))}"
         )
     elif skill == "review_clues":
         count = len(data["clues"] if asking else data["problems"])
-        text = f"{count} pairs to check" if asking else f"{count} sent back"
+        text = (
+            f"{count} pairs to check"
+            if asking
+            else (f"{count} sent back" if count else "All clear")
+        )
     elif skill == "take_turn":
-        text = f"{len(data['open'])} words left" if asking else data["thought"]
+        text = f"{_words(len(data['open']))} left" if asking else data["thought"]
     elif skill == "review_plays":
         text = "How it was played" if asking else data["summary"]
     who = message["contextId"].partition("/")[2]
-    return {"type": "message", "agent": meta["agent"], "asking": asking, "text": text, "who": who}
+    event = {"type": "message", "agent": meta["agent"], "asking": asking, "text": text, "who": who}
+    if skill == "take_turn" and asking:
+        event["solved"] = [g["word"] for g in data["so_far"] if g["result"] == "right"]
+    return event

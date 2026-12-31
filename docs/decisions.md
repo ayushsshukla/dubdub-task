@@ -22,6 +22,12 @@ minute and reserved the longest possible reply before each call. The first real 
 hit two pauses in a row of almost a minute each, mostly caused by that guess rather than by Groq. Now it sends straight away
 and waits only when Groq says to, for the time Groq gives.
 
+**A short word list froze the search.** The second real run ended up with only 12 usable words, and
+few grids fit so short a list, so the search ran for minutes with nothing on screen. Now it settles
+for the best grid found after 1,500 tries. The scout's words are also kept when it names the wrong
+story or adds a possessive, two likely reasons for the short list. The page shows the search as it
+happens.
+
 ## What was chosen, and what was rejected
 
 | Chosen | Rejected | Why |

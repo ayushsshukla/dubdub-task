@@ -1,4 +1,4 @@
-import { el } from "./board.js";
+import { drawBoard, el, setLetter } from "./board.js";
 import { runEngine, stopEngine } from "./engine.js";
 import { addPuzzle } from "./play.js";
 import { READERS } from "./readers.js";
@@ -6,11 +6,11 @@ import { isTape, playTape, saveTape, savedTapes, tapeLength, tapeName } from "./
 
 const $ = (id) => document.getElementById(id);
 const AGENTS = {
-  scout: ["Scout", 50, 14, '<circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/>'],
-  writer: ["Writer", 85, 40, '<path d="M4 20l1-4L16 5l3 3L8 19z"/>'],
-  editor: ["Editor", 72, 84, '<path d="M5 12l5 5L20 7"/>'],
-  player: ["Player", 28, 84, '<path d="M4 4h7v7H4zM13 13h7v7h-7zM13 4h7v7h-7z"/>'],
-  coach: ["Coach", 15, 40, '<path d="M4 18l5-6 4 3 7-9M15 6h5v5"/>'],
+  scout: ["Scout", 50, 9, '<circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/>'],
+  writer: ["Writer", 87, 38, '<path d="M4 20l1-4L16 5l3 3L8 19z"/>'],
+  editor: ["Editor", 76, 90, '<path d="M5 12l5 5L20 7"/>'],
+  player: ["Player", 24, 90, '<path d="M4 4h7v7H4zM13 13h7v7h-7zM13 4h7v7h-7z"/>'],
+  coach: ["Coach", 13, 38, '<path d="M4 18l5-6 4 3 7-9M15 6h5v5"/>'],
 };
 let rounds = 0, saved;
 let state = "idle"; // or "making", or "replaying"
@@ -20,6 +20,46 @@ const day = (offset) => {
   const d = new Date(Date.now() + offset * 864e5);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+
+const DOING = {
+  scout: "looking for good words", writer: "writing clues", editor: "checking the clues",
+  player: "solving clues with no news, to spot giveaways", coach: "working out what to change",
+};
+
+// What each part of a puzzle is called, and which agent's messages belong to it.
+const STEPS = { news: "News", words: "Words", clues: "Clues", grid: "Grid", play: "Play", learn: "Learn" };
+const STEP_OF = { scout: "words", writer: "clues", editor: "clues", player: "play", coach: "learn" };
+let practising = false, cells = {}, board = null, ticking;
+
+function step(name) {
+  const names = Object.keys(STEPS).filter((n) => practising || n !== "learn");
+  const now = names.indexOf(name);
+  $("steps").hidden = false;
+  $("steps").replaceChildren(...names.map((n, i) =>
+    el("li", { className: i < now || name === "done" ? "past" : i === now ? "current" : "", textContent: STEPS[n] })));
+}
+
+function status(text, seconds = 0) {
+  clearInterval(ticking);
+  $("status").textContent = seconds ? `${text} ${seconds} s` : text;
+  if (seconds) ticking = setInterval(() => {
+    seconds--;
+    if (seconds > 0) $("status").textContent = `${text} ${seconds} s`;
+    else status("Carrying on…");
+  }, 1000);
+}
+
+function showGrid(rows, letters) {
+  board = drawBoard(rows);
+  if (letters) [...rows.join("")].forEach((x, i) => x !== "#" && setLetter(board.cells[i], x));
+  $("centre").replaceChildren(board.board);
+}
+
+// Fills in what the current reader has solved so far.
+function showSolved(solved) {
+  const right = new Set(solved.flatMap((id) => cells[id] || []));
+  board?.cells.forEach((c, i) => c.classList.toggle("right", right.has(i)));
+}
 
 function say(who, text, bad) {
   const li = el("li", { className: bad ? "bad" : "" }, el("b", { textContent: who }), text);
@@ -39,24 +79,48 @@ function pickRounds(n) {
 }
 
 function handle(e) {
-  if (e.type === "loading") $("stage").textContent = "Getting the engine ready…";
+  if (e.type === "loading") status("Getting the engine ready…");
+  if (e.type === "ready") status("Engine ready");
   if (e.type === "stage") {
     $("stage").textContent = e.practice ? `Practising on ${e.day}. ${e.left} to go` : `Making the puzzle for ${e.day}`;
+    practising = e.practice;
+    step("news");
+    light("");
+    $("centre").replaceChildren();
+    status("Reading the day’s news…");
     say("News", `Reading stories from ${e.day}`);
   }
-  if (e.type === "wait") say("Pause", `Groq asked us to wait ${e.seconds} seconds`);
+  if (e.type === "wait") status("Groq asked for a short wait:", e.seconds);
+  if (e.type === "search") {
+    step("grid");
+    light("");
+    showGrid(e.grid, true);
+    status(`Fitting the words together. ${e.tried} ${e.tried === 1 ? "grid" : "grids"} compared…`);
+  }
   if (e.type === "notice") say("Retry", e.text);
-  if (e.type === "grid") light("");
+  if (e.type === "grid") {
+    cells = e.cells || {};
+    showGrid(e.grid, false);
+    say("Grid", "The words fit together");
+  }
   if (e.type === "message") {
     light(e.agent);
     const name = e.who ? READERS[e.who]?.name : AGENTS[e.agent][0];
+    step(STEP_OF[e.agent]);
+    if (e.asking) status(e.who ? `${name} is thinking. ${e.text}` : `${name}: ${DOING[e.agent]}. ${e.text}`);
+    else if (e.agent === "editor") status("Fitting the words together…");
+    if (e.solved) showSolved(e.solved);
     if (!e.asking && e.text) say(name, e.text);
   }
   if (e.type === "puzzle") {
     const scores = e.puzzle.plays.map((p) => p.words_solved).join(", ");
     say("Result", `The readers solved ${scores} of 8`);
     addPuzzle(`${e.practice ? "Practice" : "Yours"}, ${e.puzzle.news_date}`, "", e.puzzle, !e.practice);
-    if (!e.practice) offer(e.puzzle);
+    if (!e.practice) {
+      step("done");
+      showGrid(e.puzzle.grid, true);
+      offer(e.puzzle);
+    }
   }
 }
 
@@ -82,13 +146,19 @@ function settle(next) {
   $("make-go").disabled = next === "replaying";
   $("tape-play").textContent = next === "replaying" ? "Stop replay" : "Replay";
   $("tape-play").disabled = next === "making";
-  if (next === "idle") light("");
+  $("studio").classList.toggle("live", next !== "idle");
+  if (next === "idle") {
+    light("");
+    status("");
+  }
 }
 
 function clearStudio() {
   $("talk").replaceChildren();
   $("made").replaceChildren();
   $("tape-note").hidden = true;
+  $("steps").hidden = true;
+  $("centre").replaceChildren();
   if (innerWidth < 860) $("studio").scrollIntoView({ behavior: "smooth" });
 }
 
@@ -137,8 +207,8 @@ function startTapes(shipped) {
 export function startMake(mind, shipped = []) {
   saved = mind;
   if (mind) $("make-form").start.prepend(el("option", { value: "trained", textContent: "The trained puzzle maker", selected: true }));
-  const spots = Object.values(AGENTS).map(([, x, y]) => `${x * 1.5} ${y}`);
-  $("agents").innerHTML = `<svg viewBox="0 0 150 100" aria-hidden="true"><path d="M${spots.join("L")}Z" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="1 4" stroke-linecap="round"/></svg>`;
+  const spots = Object.values(AGENTS).map(([, x, y]) => `${x} ${y}`);
+  $("agents").insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M${spots.join("L")}Z" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="1 4" stroke-linecap="round"/></svg>`);
   for (const [name, [title, left, top, icon]] of Object.entries(AGENTS)) {
     const box = el("div", { className: "agent", innerHTML: `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${title}` });
     box.dataset.name = name;

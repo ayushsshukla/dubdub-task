@@ -5,6 +5,7 @@ from __future__ import annotations
 import itertools
 import random
 from collections import Counter
+from collections.abc import Callable
 
 import numpy as np
 
@@ -22,6 +23,7 @@ from .domain import (
 )
 from .grid import crossing_share, number, random_layout
 
+ENOUGH_TRIES = 1_500  # stop here if any grid was found
 MAX_TRIES = 20_000
 STYLE_MIXES = np.array(list(itertools.product((0, 1), repeat=WORDS)))  # 1 = tricky
 
@@ -103,24 +105,33 @@ def plan(
     believe: np.ndarray,
     rng: random.Random,
     layouts: int = 200,
+    progress: Callable[[int, list[Placement]], None] | None = None,
 ) -> Puzzle:
     """Score `layouts` random grids with every clue-style mix, using the weights `act_on`.
 
     `believe` is the creator's best guess. It is only used for the recorded prediction.
+    `progress` gets the best grid so far and how many were scored, now and then. A short word
+    list fits few grids, so the search settles for what it has after `ENOUGH_TRIES`.
     """
     by_answer = {c.answer: c for c in candidates}
     best: tuple[float, list[Placement], np.ndarray] | None = None
     found = 0
-    for _ in range(MAX_TRIES if len(by_answer) >= WORDS else 0):
+    for attempt in range(MAX_TRIES if len(by_answer) >= WORDS else 0):
+        if best and attempt >= ENOUGH_TRIES:
+            break
         layout = random_layout(sorted(by_answer), rng)
         if layout is None or not _varied(layout, by_answer):
             continue
         words = [(by_answer[p.answer], crossing_share(p, layout)) for p in layout]
+        better = False
         scores = _score(_chances(act_on, words))
         i = int(scores.argmax())
         if best is None or scores[i] > best[0]:
             best = (float(scores[i]), layout, STYLE_MIXES[i])
+            better = True
         found += 1
+        if progress and (better or found % 10 == 0):
+            progress(found, best[1])
         if found == layouts:
             break
     if best is None:

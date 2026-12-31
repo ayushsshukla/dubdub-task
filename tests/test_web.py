@@ -1,11 +1,14 @@
 """The web page's entry points, without a browser."""
 
 import json
+import random
+import time
 
 import pytest
 from fakes import FakeLLM, FakeNews
 
 from crossloop import web
+from crossloop.creator import single_word
 from crossloop.news import NewsError
 
 
@@ -41,6 +44,26 @@ def test_make_practises_then_finishes_a_puzzle(monkeypatch):
         "player",
         "coach",
     }
+
+
+def test_a_short_word_list_still_finishes_quickly():
+    from crossloop.bench import LEXICON, news_day
+    from crossloop.difficulty import DifficultyModel
+    from crossloop.planner import plan
+
+    day = [c for c in news_day(random.Random(4), len(LEXICON))][:12]
+    blank, seen = DifficultyModel.blank().mean, []
+    start = time.monotonic()
+    puzzle = plan("p", "", day, blank, blank, random.Random(1), 200, lambda n, _: seen.append(n))
+    assert len(puzzle.words) == 8 and seen
+    assert time.monotonic() - start < 30
+
+
+@pytest.mark.parametrize(
+    "text, word", [("Kohli", "KOHLI"), ("Kohli’s", "KOHLI"), ("New Delhi", ""), ("—", "")]
+)
+def test_single_word(text, word):
+    assert single_word(text) == word
 
 
 def test_news_file_without_the_day_says_so():
