@@ -14,12 +14,16 @@ def shelf() -> dict:
     def read(path: Path, title: str, note: str = "") -> dict:
         return {"title": title, "note": note, "puzzle": json.loads(path.read_text())}
 
-    final = [read(p, f"News puzzle {p.stem[-1]}") for p in sorted((ROOT / "puzzles").glob("*.json"))]
+    final = [
+        read(p, f"News puzzle {p.stem[-1]}") for p in sorted((ROOT / "puzzles").glob("*.json"))
+    ]
     rounds = [
         read(p, f"Practice round {p.stem[-1]}")
         for p in sorted((ROOT / "runs/train").glob("round-*.json"))
     ]
-    sample = read(ROOT / "starter/sample_puzzle.json", "Sample puzzle", "A sample. Its news is made up.")
+    sample = read(
+        ROOT / "starter/sample_puzzle.json", "Sample puzzle", "A sample. Its news is made up."
+    )
     mind = ROOT / "runs/creator.json"
     return {
         "puzzles": [*final, sample, *rounds],
